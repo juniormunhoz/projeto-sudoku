@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sudoku · Coloração de Grafos G = (V, E)</title>
+  <meta
+    name="description"
+    content="Aplicação interativa para geração, resolução manual e automática de Sudoku modelado como coloração própria de grafos G = (V, E) com 81 vértices e 810 arestas."
+  />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231f4e79'/%3E%3Ccircle cx='10' cy='10' r='3.5' fill='%23d94f3d'/%3E%3Ccircle cx='22' cy='10' r='3.5' fill='%23e08e2a'/%3E%3Ccircle cx='10' cy='22' r='3.5' fill='%232f855a'/%3E%3Ccircle cx='22' cy='22' r='3.5' fill='%23ffffff'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <div class="pagina">
+    <!-- Cabeçalho limpo com contexto matemático -->
+    <header class="cabecalho">
+      <div class="cabecalho-texto">
+        <h1>Sudoku por Coloração de Grafos</h1>
+        <p class="subtitulo">
+          Modelagem em <strong>G = (V, E)</strong> com 81 vértices, 810 arestas, grau 20 por vértice e 9 cores próprias.
+        </p>
+      </div>
+      <div class="resumo-grafo" aria-label="Propriedades do grafo">
+        <div class="dado-grafo">
+          <span class="dado-rotulo">|V|</span>
+          <span class="dado-valor">81</span>
+        </div>
+        <div class="dado-grafo">
+          <span class="dado-rotulo">|E|</span>
+          <span class="dado-valor">810</span>
+        </div>
+        <div class="dado-grafo">
+          <span class="dado-rotulo">Grau</span>
+          <span class="dado-valor">20</span>
+        </div>
+        <div class="dado-grafo">
+          <span class="dado-rotulo">Cores</span>
+          <span class="dado-valor">9</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Barra de controles principais -->
+    <section class="barra-controles" aria-label="Controles de geração e resolução">
+      <div class="controle-pistas">
+        <div class="controle-topo">
+          <label for="input-pistas">Pistas iniciais (17 a 81)</label>
+          <div class="atalhos-pistas" role="group" aria-label="Atalhos de dificuldade">
+            <button type="button" class="btn-atalho" data-pistas="17" id="btn-atalho-17">17</button>
+            <button type="button" class="btn-atalho" data-pistas="25" id="btn-atalho-25">25</button>
+            <button type="button" class="btn-atalho ativo" data-pistas="32" id="btn-atalho-32">32</button>
+            <button type="button" class="btn-atalho" data-pistas="45" id="btn-atalho-45">45</button>
+          </div>
+        </div>
+        <div class="pistas-inputs">
+          <input
+            type="range"
+            id="slider-pistas"
+            min="17"
+            max="81"
+            value="32"
+            aria-label="Controle deslizante de pistas iniciais"
+          />
+          <input
+            type="number"
+            id="input-pistas"
+            min="17"
+            max="81"
+            value="32"
+            inputmode="numeric"
+          />
+        </div>
+      </div>
+
+      <div class="controle-algoritmo">
+        <label for="select-algoritmo">Algoritmo de coloração</label>
+        <select id="select-algoritmo">
+          <option value="mrv">Backtracking + MRV (Mais Restrito)</option>
+          <option value="dsatur">DSATUR + Verificação Adiante</option>
+          <option value="sequencial">Backtracking Sequencial (Sem Heurística)</option>
+        </select>
+      </div>
+
+      <div class="acoes-principais">
+        <button type="button" id="btn-gerar" class="btn btn-primario">Gerar Tabuleiro</button>
+        <button type="button" id="btn-resolver" class="btn btn-destaque">Resolver</button>
+        <button type="button" id="btn-animar" class="btn btn-secundario">Animar</button>
+        <button type="button" id="btn-limpar" class="btn btn-fantasma">Limpar</button>
+      </div>
+    </section>
+
+    <!-- Conteúdo principal em 2 colunas no desktop e empilhado no celular -->
+    <main class="grade-principal">
+      <!-- Coluna esquerda: Tabuleiro 9x9 + Teclado manual -->
+      <section class="painel painel-tabuleiro" aria-label="Tabuleiro do Sudoku">
+        <div class="painel-topo">
+          <div>
+            <h2>Tabuleiro 9 × 9</h2>
+            <p class="dica-topo" id="status-tabuleiro">Toque em uma célula para ver seus 20 vizinhos ou preencher manualmente.</p>
+          </div>
+          <label class="switch-cores" for="toggle-modo-cores">
+            <input type="checkbox" id="toggle-modo-cores" />
+            <span class="switch-trilha" aria-hidden="true"></span>
+            <span class="switch-texto">Cores do grafo</span>
+          </label>
+        </div>
+
+        <!-- Barra de animação (aparece durante a visualização passo a passo) -->
+        <div class="barra-animacao oculto" id="barra-animacao" aria-live="polite">
+          <div class="animacao-info">
+            <strong id="animacao-texto">Animando coloração...</strong>
+            <span id="animacao-contador">0 / 0</span>
+          </div>
+          <div class="animacao-controles">
+            <select id="select-velocidade" aria-label="Velocidade da animação">
+              <option value="95">Lento</option>
+              <option value="32" selected>Médio</option>
+              <option value="8">Rápido</option>
+            </select>
+            <button type="button" id="btn-parar-animacao" class="btn-mini">Concluir agora</button>
+          </div>
+        </div>
+
+        <!-- Grade 9x9 gerada dinamicamente -->
+        <div class="tabuleiro-wrapper">
+          <div
+            id="tabuleiro-sudoku"
+            class="tabuleiro"
+            role="grid"
+            aria-label="Grade 9 por 9 do Sudoku"
+          ></div>
+        </div>
+
+        <!-- Legenda visual clara entre pistas, algoritmo e entrada manual -->
+        <div class="legenda-celulas" aria-label="Legenda das células">
+          <span class="item-legenda"><i class="amostra amostra-pista"></i> Pista inicial</span>
+          <span class="item-legenda"><i class="amostra amostra-algoritmo"></i> Algoritmo</span>
+          <span class="item-legenda"><i class="amostra amostra-manual"></i> Manual</span>
+          <span class="item-legenda"><i class="amostra amostra-conflito"></i> Conflito</span>
+        </div>
+
+        <!-- Teclado numérico responsivo para resolução manual no celular e PC -->
+        <div class="teclado-manual" aria-label="Teclado numérico para resolução manual">
+          <div class="teclado-topo">
+            <span id="info-vertice-selecionado">Selecione uma célula vazia para jogar manualmente</span>
+            <button type="button" id="btn-validar" class="btn-mini">Validar solução</button>
+          </div>
+          <div class="teclado-botoes" id="teclado-botoes">
+            <button type="button" class="btn-num" data-valor="1">1</button>
+            <button type="button" class="btn-num" data-valor="2">2</button>
+            <button type="button" class="btn-num" data-valor="3">3</button>
+            <button type="button" class="btn-num" data-valor="4">4</button>
+            <button type="button" class="btn-num" data-valor="5">5</button>
+            <button type="button" class="btn-num" data-valor="6">6</button>
+            <button type="button" class="btn-num" data-valor="7">7</button>
+            <button type="button" class="btn-num" data-valor="8">8</button>
+            <button type="button" class="btn-num" data-valor="9">9</button>
+            <button type="button" class="btn-num btn-apagar" data-valor="0" title="Apagar célula">⌫</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Coluna direita: Painel de Análise, Grafo e Comparação -->
+      <section class="painel painel-analise" aria-label="Análise matemática e visualização do grafo">
+        <nav class="abas" role="tablist" aria-label="Seções de análise">
+          <button type="button" class="aba ativa" role="tab" aria-selected="true" data-aba="metricas" id="tab-metricas">
+            Métricas
+          </button>
+          <button type="button" class="aba" role="tab" aria-selected="false" data-aba="grafo" id="tab-grafo">
+            Grafo G=(V,E)
+          </button>
+          <button type="button" class="aba" role="tab" aria-selected="false" data-aba="comparar" id="tab-comparar">
+            Comparar
+          </button>
+        </nav>
+
+        <!-- ABA 1: Métricas de execução, validação e unicidade -->
+        <div class="conteudo-aba ativa" id="aba-metricas" role="tabpanel">
+          <div class="grade-metricas">
+            <div class="metrica">
+              <span class="metrica-rotulo">Tempo de execução</span>
+              <strong class="metrica-valor" id="metrica-tempo">—</strong>
+            </div>
+            <div class="metrica">
+              <span class="metrica-rotulo">Tentativas</span>
+              <strong class="metrica-valor" id="metrica-tentativas">—</strong>
+            </div>
+            <div class="metrica">
+              <span class="metrica-rotulo">Retrocessos</span>
+              <strong class="metrica-valor" id="metrica-retrocessos">—</strong>
+            </div>
+            <div class="metrica">
+              <span class="metrica-rotulo">Pistas / Vazias</span>
+              <strong class="metrica-valor" id="metrica-pistas">32 / 49</strong>
+            </div>
+          </div>
+
+          <div class="caixa-status" id="caixa-validacao">
+            <span class="status-rotulo">Status da coloração</span>
+            <p id="texto-validacao">Gere um tabuleiro e clique em Resolver ou preencha manualmente.</p>
+          </div>
+
+          <div class="bloco-secao">
+            <div class="bloco-topo">
+              <h3>Unicidade da solução</h3>
+              <button type="button" id="btn-unicidade" class="btn-mini">Verificar unicidade</button>
+            </div>
+            <p class="texto-apoio" id="texto-unicidade">
+              Verifica se as pistas iniciais garantem exatamente 1 coloração válida ou se admitem múltiplas soluções.
+            </p>
+          </div>
+
+          <div class="bloco-secao">
+            <h3>Teoria dos Conjuntos no vértice selecionado</h3>
+            <p class="formula-conjuntos" id="formula-conjuntos">
+              Clique em qualquer célula do tabuleiro para inspecionar as cores disponíveis <code>{1..9} \ vizinhos</code>.
+            </p>
+            <div class="chips-cores" id="chips-cores-disponiveis"></div>
+          </div>
+
+          <div class="bloco-secao">
+            <h3>Sobre o algoritmo selecionado</h3>
+            <p class="texto-apoio" id="descricao-algoritmo">
+              Escolhe sempre o vértice não colorido com menos cores disponíveis (heurística do vértice mais restrito).
+            </p>
+          </div>
+        </div>
+
+        <!-- ABA 2: Representação gráfica interativa + imagem NetworkX/Matplotlib -->
+        <div class="conteudo-aba" id="aba-grafo" role="tabpanel">
+          <div class="grafo-controles">
+            <div class="grupo-modo-grafo" role="group" aria-label="Modo de exibição das arestas">
+              <button type="button" class="btn-mini ativo" data-modo-grafo="vizinhanca" id="btn-modo-vizinhanca">
+                Vizinhança (20 arestas)
+              </button>
+              <button type="button" class="btn-mini" data-modo-grafo="completo" id="btn-modo-completo">
+                Grafo completo (810)
+              </button>
+            </div>
+            <button type="button" class="btn-mini btn-mini-primario" id="btn-exportar-networkx">
+              Gerar PNG (NetworkX)
+            </button>
+          </div>
+
+          <p class="texto-apoio" id="legenda-grafo-texto">
+            Clique em um vértice abaixo ou no tabuleiro para visualizar suas conexões de linha, coluna e bloco 3×3.
+          </p>
+
+          <div class="svg-grafo-box">
+            <svg
+              id="svg-grafo"
+              viewBox="-18 -18 496 496"
+              role="img"
+              aria-label="Representação gráfica interativa dos 81 vértices e arestas do Sudoku"
+            ></svg>
+          </div>
+
+          <div class="legenda-arestas">
+            <span class="item-legenda"><i class="traco traco-linha"></i> Mesma linha (8)</span>
+            <span class="item-legenda"><i class="traco traco-coluna"></i> Mesma coluna (8)</span>
+            <span class="item-legenda"><i class="traco traco-bloco"></i> Mesmo bloco 3×3 (4)</span>
+          </div>
+
+          <!-- Pré-visualização da imagem oficial gerada em Python com NetworkX + Matplotlib -->
+          <div class="preview-networkx oculto" id="preview-networkx">
+            <div class="bloco-topo">
+              <h3>Imagem gerada via NetworkX + Matplotlib</h3>
+              <a id="link-download-png" class="btn-mini btn-mini-primario" download="grafo_sudoku.png">Baixar PNG</a>
+            </div>
+            <img id="img-networkx" alt="Grafo do Sudoku renderizado em Python com NetworkX e Matplotlib" />
+          </div>
+        </div>
+
+        <!-- ABA 3: Comparação entre heurísticas de coloração -->
+        <div class="conteudo-aba" id="aba-comparar" role="tabpanel">
+          <div class="bloco-topo">
+            <div>
+              <h3>Comparação de heurísticas</h3>
+              <p class="texto-apoio">Executa os 3 algoritmos sobre o mesmo conjunto de pistas iniciais.</p>
+            </div>
+            <button type="button" id="btn-comparar" class="btn-mini btn-mini-primario">Executar comparação</button>
+          </div>
+
+          <div id="resultado-comparacao" class="lista-comparacao">
+            <p class="estado-vazio">
+              Clique em <strong>Executar comparação</strong> para medir tempo, tentativas e retrocessos de cada estratégia no tabuleiro atual.
+            </p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="rodape">
+      <span>Atividade 4 · Teoria dos Grafos — Coloração de Grafos aplicada ao Sudoku</span>
+      <span id="rodape-algoritmo">Motor Python (FastAPI + NetworkX + Matplotlib)</span>
+    </footer>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
