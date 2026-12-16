@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 """Testes automatizados para modelagem em grafos, algoritmos de coloração e visualização."""
 
+import base64
+import json
 import unittest
 
 from sudoku_core.algoritmos import (
@@ -18,6 +20,7 @@ from sudoku_core.grafo import (
     validar_coloracao,
 )
 from sudoku_core.visualizacao import gerar_imagem_grafo_png
+from sudoku_core.web_bridge import executar_grafo_imagem_base64, executar_rota_json
 
 
 # Exemplo clássico da Figura 1 do PDF da atividade (possui solução única)
@@ -147,6 +150,69 @@ class TestSudokuGrafos(unittest.TestCase):
             )
             self.assertTrue(png.startswith(b"\x89PNG\r\n\x1a\n"))
             self.assertGreater(len(png), 10000)
+
+    def test_web_bridge_pyodide(self):
+        """Valida todas as rotas JSON e exportação PNG Base64 da ponte usada pelo Pyodide."""
+        info = json.loads(executar_rota_json("info", "{}"))
+        self.assertTrue(info["ok"])
+        self.assertEqual(info["dados"]["grafo"]["vertices"], 81)
+        self.assertEqual(info["dados"]["grafo"]["arestas"], 810)
+
+        gerar = json.loads(executar_rota_json("gerar", json.dumps({"qtd_pistas": 32})))
+        self.assertTrue(gerar["ok"])
+        tabuleiro = gerar["dados"]["tabuleiro"]
+        self.assertEqual(sum(1 for l in tabuleiro for v in l if v != 0), 32)
+
+        resolver = json.loads(
+            executar_rota_json(
+                "resolver",
+                json.dumps({"tabuleiro": EXEMPLO_PDF, "algoritmo": "mrv", "registrar_passos": True}),
+            )
+        )
+        self.assertTrue(resolver["ok"])
+        self.assertTrue(resolver["dados"]["resolvido"])
+        solucao = resolver["dados"]["solucao"]
+
+        validar = json.loads(
+            executar_rota_json(
+                "validar",
+                json.dumps({"tabuleiro": solucao, "pistas_iniciais": EXEMPLO_PDF}),
+            )
+        )
+        self.assertTrue(validar["ok"])
+        self.assertTrue(validar["dados"]["valida"])
+
+        unicidade = json.loads(
+            executar_rota_json("unicidade", json.dumps({"tabuleiro": EXEMPLO_PDF}))
+        )
+        self.assertTrue(unicidade["ok"])
+        self.assertEqual(unicidade["dados"]["status"], "unica")
+
+        comparar = json.loads(
+            executar_rota_json("comparar", json.dumps({"tabuleiro": EXEMPLO_PDF}))
+        )
+        self.assertTrue(comparar["ok"])
+        self.assertEqual(len(comparar["dados"]["resultados"]), 3)
+
+        erro_pistas = json.loads(executar_rota_json("gerar", json.dumps({"qtd_pistas": 10})))
+        self.assertFalse(erro_pistas["ok"])
+        self.assertIn("17", erro_pistas["erro"])
+
+        img_resp = json.loads(
+            executar_grafo_imagem_base64(
+                json.dumps(
+                    {
+                        "tabuleiro": solucao,
+                        "pistas_iniciais": EXEMPLO_PDF,
+                        "vertice_foco": [4, 4],
+                        "modo": "vizinhanca",
+                    }
+                )
+            )
+        )
+        self.assertTrue(img_resp["ok"])
+        png_bytes = base64.b64decode(img_resp["imagem_base64"])
+        self.assertTrue(png_bytes.startswith(b"\x89PNG\r\n\x1a\n"))
 
 
 if __name__ == "__main__":

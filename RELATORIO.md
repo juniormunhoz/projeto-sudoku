@@ -4,7 +4,7 @@
 
 O Sudoku clássico em grade $9 \times 9$ consiste em atribuir números de $1$ a $9$ a todas as células vazias de modo que não haja repetição de valores em nenhuma linha, em nenhuma coluna e em nenhum dos nove blocos $3 \times 3$. Embora seja popularmente conhecido como um passatempo lógico, o Sudoku possui uma formulação direta e elegante na **Teoria dos Grafos**: resolver o tabuleiro equivale exatamente a encontrar uma **coloração própria de vértices** usando nove cores, respeitando as cores fixas correspondentes às pistas iniciais.
 
-Este projeto implementa essa modelagem integralmente em Python, associando um núcleo matemático limpo (`sudoku_core/`) a uma interface gráfica web responsiva (FastAPI + HTML/CSS/JavaScript) acessível tanto pelo computador quanto pelo celular, além da renderização do grafo $G = (V, E)$ em alta resolução utilizando **NetworkX** e **Matplotlib**.
+Este projeto implementa essa modelagem integralmente em Python, associando um núcleo matemático limpo (`sudoku_core/`) a uma interface gráfica web responsiva (HTML/CSS/JavaScript) acessível tanto pelo computador quanto pelo celular. A arquitetura funciona de modo híbrido: publicada gratuitamente no **GitHub Pages**, executa o próprio código Python de `sudoku_core/` diretamente no navegador via **Pyodide (WebAssembly)** — incluindo a geração de imagens com **NetworkX** e **Matplotlib** — e também pode ser executada localmente via servidor **FastAPI** (`app.py`).
 
 ---
 

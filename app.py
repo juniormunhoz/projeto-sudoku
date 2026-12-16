@@ -76,7 +76,7 @@ class RequisicaoImagemGrafo(BaseModel):
 @app.get("/", include_in_schema=False)
 def pagina_inicial():
     """Entrega a página principal da interface web responsiva."""
-    return FileResponse(DIRETORIO_STATIC / "index.html")
+    return FileResponse(DIRETORIO_BASE / "index.html")
 
 
 @app.get("/api/info")

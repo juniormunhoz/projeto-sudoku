@@ -78,6 +78,7 @@ const el = {
   imgNetworkx: document.getElementById("img-networkx"),
   linkDownloadPng: document.getElementById("link-download-png"),
   resultadoComparacao: document.getElementById("resultado-comparacao"),
+  rodapeAlgoritmo: document.getElementById("rodape-algoritmo"),
 };
 
 // ==========================================================
@@ -562,11 +563,18 @@ function pararAnimacao(aplicarFinal = false) {
   }
 }
 
-function definirBotoesOcupados(ocupado) {
+function definirBotoesOcupados(ocupado, incluirAnalise = false) {
   el.btnGerar.disabled = ocupado;
   el.btnResolver.disabled = ocupado;
   el.btnAnimar.disabled = ocupado;
   el.btnLimpar.disabled = ocupado;
+
+  if (incluirAnalise) {
+    el.btnValidar.disabled = ocupado;
+    el.btnUnicidade.disabled = ocupado;
+    el.btnComparar.disabled = ocupado;
+    el.btnExportarNetworkx.disabled = ocupado;
+  }
 }
 
 function aplicarSolucaoCompleta(matrizSolucao) {
@@ -579,20 +587,6 @@ function aplicarSolucaoCompleta(matrizSolucao) {
   renderizarTabuleiro();
 }
 
-async function lerRespostaJson(resp, mensagemPadrao) {
-  const tipo = resp.headers.get("content-type") || "";
-  if (tipo.includes("application/json")) {
-    const dados = await resp.json();
-    if (!resp.ok) throw new Error(dados.detail || mensagemPadrao);
-    return dados;
-  }
-  const texto = await resp.text();
-  if (!resp.ok) {
-    throw new Error(`${mensagemPadrao} (HTTP ${resp.status}${texto ? `: ${texto.slice(0, 80)}` : ""})`);
-  }
-  return JSON.parse(texto);
-}
-
 async function gerarNovoTabuleiro() {
   pararAnimacao(false);
   const qtdPistas = sincronizarPistas(el.inputPistas.value);
@@ -600,12 +594,11 @@ async function gerarNovoTabuleiro() {
   el.statusTabuleiro.textContent = "Gerando tabuleiro válido...";
 
   try {
-    const resp = await fetch("/api/gerar", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ qtd_pistas: qtdPistas }),
-    });
-    const dados = await lerRespostaJson(resp, "Falha ao gerar tabuleiro.");
+    const dados = await MotorPython.chamarJson(
+      "gerar",
+      { qtd_pistas: qtdPistas },
+      "Falha ao gerar tabuleiro."
+    );
 
     estado.pistas = clonarMatriz(dados.tabuleiro);
     estado.atual = clonarMatriz(dados.tabuleiro);
@@ -649,16 +642,15 @@ async function executarResolucao(comAnimacao = false) {
     : "Executando algoritmo de coloração...";
 
   try {
-    const resp = await fetch("/api/resolver", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
+    const dados = await MotorPython.chamarJson(
+      "resolver",
+      {
         tabuleiro: estado.pistas,
         algoritmo,
         registrar_passos: comAnimacao,
-      }),
-    });
-    const dados = await lerRespostaJson(resp, "Falha ao resolver tabuleiro.");
+      },
+      "Falha ao resolver tabuleiro."
+    );
 
     el.metricaTempo.textContent = `${dados.tempo_ms.toFixed(2)} ms`;
     el.metricaTentativas.textContent = dados.tentativas.toLocaleString("pt-BR");
@@ -683,7 +675,7 @@ async function executarResolucao(comAnimacao = false) {
       definirBotoesOcupados(false);
     }
   } catch (erro) {
-    el.statusTabuleiro.textContent = "Erro ao comunicar com o servidor de resolução.";
+    el.statusTabuleiro.textContent = "Erro ao comunicar com o motor de resolução.";
     atualizarCaixaValidacao("erro", erro.message);
     definirBotoesOcupados(false);
   }
@@ -760,15 +752,14 @@ function limparSolucao() {
 
 async function validarNoServidor() {
   try {
-    const resp = await fetch("/api/validar", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
+    const dados = await MotorPython.chamarJson(
+      "validar",
+      {
         tabuleiro: estado.atual,
         pistas_iniciais: estado.pistas,
-      }),
-    });
-    const dados = await lerRespostaJson(resp, "Erro ao validar.");
+      },
+      "Erro ao validar."
+    );
 
     if (dados.valida) {
       atualizarCaixaValidacao("sucesso", dados.mensagem);
@@ -787,12 +778,11 @@ async function checarUnicidade() {
   el.textoUnicidade.textContent = "Analisando espaço de soluções do grafo...";
 
   try {
-    const resp = await fetch("/api/unicidade", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ tabuleiro: estado.pistas }),
-    });
-    const dados = await lerRespostaJson(resp, "Erro ao verificar unicidade.");
+    const dados = await MotorPython.chamarJson(
+      "unicidade",
+      { tabuleiro: estado.pistas },
+      "Erro ao verificar unicidade."
+    );
 
     el.textoUnicidade.textContent =
       `${dados.mensagem} (${dados.tempo_ms.toFixed(2)} ms · ${dados.tentativas.toLocaleString("pt-BR")} tentativas)`;
@@ -809,12 +799,11 @@ async function executarComparacao() {
     '<p class="estado-vazio">Executando MRV, DSATUR + Verificação Adiante e Backtracking Sequencial...</p>';
 
   try {
-    const resp = await fetch("/api/comparar", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ tabuleiro: estado.pistas }),
-    });
-    const dados = await lerRespostaJson(resp, "Erro ao comparar algoritmos.");
+    const dados = await MotorPython.chamarJson(
+      "comparar",
+      { tabuleiro: estado.pistas },
+      "Erro ao comparar algoritmos."
+    );
 
     const lista = dados.resultados;
     const maiorTempo = Math.max(...lista.map((r) => r.tempo_ms), 0.01);
@@ -860,19 +849,18 @@ async function exportarImagemNetworkX() {
   el.btnExportarNetworkx.textContent = "Renderizando...";
 
   try {
-    const resp = await fetch("/api/grafo-imagem", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
+    const blob = await MotorPython.gerarImagemGrafo(
+      {
         tabuleiro: estado.atual,
         pistas_iniciais: estado.pistas,
         vertice_foco: [estado.selecionada.l, estado.selecionada.c],
         modo: estado.modoGrafo,
-      }),
-    });
-    if (!resp.ok) throw new Error("Não foi possível gerar a imagem do grafo.");
+      },
+      (msg) => {
+        el.btnExportarNetworkx.textContent = msg;
+      }
+    );
 
-    const blob = await resp.blob();
     if (estado.urlImagemNetworkx) {
       URL.revokeObjectURL(estado.urlImagemNetworkx);
     }
@@ -985,7 +973,38 @@ function configurarEventos() {
   });
 }
 
-// Inicialização da aplicação
-construirGradeTabuleiro();
-configurarEventos();
-gerarNovoTabuleiro();
+// ==========================================================
+// 6. INICIALIZAÇÃO DA APLICAÇÃO (FASTAPI OU PYODIDE)
+// ==========================================================
+async function inicializarAplicacao() {
+  construirGradeTabuleiro();
+  configurarEventos();
+  renderizarTabuleiro();
+
+  definirBotoesOcupados(true, true);
+  el.statusTabuleiro.textContent = "Conectando ao motor Python...";
+  atualizarCaixaValidacao("", "Inicializando o ambiente Python...");
+
+  try {
+    const modo = await MotorPython.inicializar((mensagem) => {
+      el.statusTabuleiro.textContent = mensagem;
+      atualizarCaixaValidacao("", mensagem);
+    });
+
+    if (el.rodapeAlgoritmo) {
+      el.rodapeAlgoritmo.textContent =
+        modo === "pyodide"
+          ? "Motor Python no navegador (Pyodide · WebAssembly)"
+          : "Motor Python (FastAPI + NetworkX + Matplotlib)";
+    }
+
+    definirBotoesOcupados(false, true);
+    await gerarNovoTabuleiro();
+  } catch (erro) {
+    definirBotoesOcupados(false, true);
+    el.statusTabuleiro.textContent = "Não foi possível inicializar o motor Python.";
+    atualizarCaixaValidacao("erro", erro.message);
+  }
+}
+
+inicializarAplicacao();
